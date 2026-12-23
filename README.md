@@ -144,12 +144,14 @@ python3 scripts/source_assets.py verify --all
 | `derive` | 依 manifest 的指令重建審閱圖 | 不會 |
 | `verify` | 離線核對本機檔案與 manifest | 不會 |
 | `bootstrap --accept-new` | 首次下載並記錄 SHA-256 | 會 |
-| `render-page`／`crop-chart` | 從 PDF 頁面產生 300 DPI 審閱圖、從頁面裁出圖表 | 會 |
-| `repair-stale --accept-new` | 原始檔更新後，重建受影響的審閱圖 | 會 |
+| `render-page`／`crop-chart`（都要加 `--accept-new`） | 從 PDF 頁面產生 300 DPI 審閱圖、從頁面裁出圖表 | 會 |
+| `repair-stale --accept-new` | 上層檔案的 SHA-256 變更後，重建受影響的審閱圖 | 會 |
+
+`derive` 要求本機的 Poppler 與 Pillow 版本和 manifest 記錄的完全相同；版本不同就拒絕，不會產生近似的圖。
 
 `--accept-new` 表示你已經親自看過官方來源並願意信任新內容，不要放進自動化流程。
 
-維護來源清單時，用 `python3 scripts/build_source_manifests.py --check` 核對清單與 `meta.yaml` 是否一致；`--write-drafts` 會產生 `pending` 草稿，草稿不得直接 commit。
+`python3 scripts/build_source_manifests.py --check` 核對來源清單與 `meta.yaml` 是否一致。`--write-drafts` 是首次建立用的一次性步驟：它為清單中的麥克風產生 `pending` 草稿，只要有任何既有 manifest 與草稿不同就整批停止；草稿不得直接 commit。
 
 ## 狀態
 

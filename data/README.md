@@ -53,6 +53,7 @@ data/
 4. 把 CSV 放到 `data/<brand>-<model>/`，並在對應 `curves[]` 加入 `data_origin`、`digitization_method` 與 `reproduction_status`。
 5. 官方圖表數位化必須加入 `verification`（polar 使用 `polar_verification`），記錄校準、參數、overlay 統計或向量交叉驗證。
 6. **不要**把原廠 PDF／SVG／圖片 commit 進來。它們是 local-only，只放在 `data/<slug>/source/`（`.gitignore` 已擋整個目錄與 `data/` 下的圖檔）；保存與還原方式見根目錄 README 的「原始檔的本機保存」。
+7. 新增麥克風時，同步在 `config/source-inventory-v1.json` 加入它的來源，更新 `InventoryMigrationTests` 的固定數量，再手動建立該麥克風的 `pending` `source-manifest.json`，才能執行 `bootstrap --mic <slug> --accept-new`。
 
 若驗證統計來自裁切前的完整 trace，而正式 CSV 已依原廠範圍或來源缺口刪列，請使用
 `verification_relation: retained-unmodified-subset-of-verified-trace`，並在 `verification.scope_note`

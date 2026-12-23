@@ -7,10 +7,8 @@ from pathlib import Path
 import re
 import secrets
 import subprocess
+import sys
 import tempfile
-
-import PIL
-from PIL import Image
 
 from .commands import (
     CommandContext,
@@ -135,7 +133,7 @@ def derive(root: Path, selector: Selector, context: CommandContext) -> Operation
     try:
         manifest_paths = _manifest_paths(root, selector)
     except (SourceAssetError, OSError) as error:
-        return OperationSummary(0, 0, 1, _classify_local_error(error).exit_code)
+        return OperationSummary(0, 0, 1, _report_failure(error))
     if not manifest_paths:
         return OperationSummary(0, 0, 1, 1)
     available = 0
@@ -146,14 +144,14 @@ def derive(root: Path, selector: Selector, context: CommandContext) -> Operation
             workspace = _open_workspace(root, manifest_path, strict=True)
         except (SourceAssetError, OSError) as error:
             failed += 1
-            exit_code = max(exit_code, _classify_local_error(error).exit_code)
+            exit_code = max(exit_code, _report_failure(error))
             continue
         for artifact in _derived_in_order(workspace.document):
             try:
                 _replay(workspace, artifact, context)
             except (SourceAssetError, OSError) as error:
                 failed += 1
-                exit_code = max(exit_code, _classify_local_error(error).exit_code)
+                exit_code = max(exit_code, _report_failure(error))
             else:
                 available += 1
     return OperationSummary(available, 0, failed, exit_code)
@@ -173,7 +171,7 @@ def repair_stale(
         parent = _require_fresh_artifact(workspace.document, parent_id)
         _read_verified(workspace, parent)
     except (SourceAssetError, OSError) as error:
-        return OperationSummary(0, 0, 1, _classify_local_error(error).exit_code)
+        return OperationSummary(0, 0, 1, _report_failure(error))
 
     available = 0
     failed_ids: set[str] = set()
@@ -189,7 +187,14 @@ def repair_stale(
             document = _rebuild_if_stale(workspace, snapshot, generated_at, context)
         except (SourceAssetError, OSError) as error:
             failed_ids.add(snapshot["id"])
-            exit_code = max(exit_code, _classify_local_error(error).exit_code)
+            exit_code = max(exit_code, _report_failure(error))
+            try:
+                # manifest 可能在寫入後才回報失敗；重讀磁碟上的版本，避免下一次發布蓋掉它。
+                document = load_manifest(workspace.manifest_path, allow_pending=True)
+            except (SourceAssetError, OSError) as reload_error:
+                exit_code = max(exit_code, _report_failure(reload_error))
+                break
+            workspace = replace(workspace, document=document)
         else:
             workspace = replace(workspace, document=document)
             available += 1
@@ -237,15 +242,15 @@ def _rebuild_if_stale(
 ) -> dict:
     parent = _find_artifact(workspace.document, artifact["derived_from"])
     target = resolve_local_path(workspace.mic_dir, artifact["local_path"])
-    if artifact["derived_from_sha256"] == parent["sha256"]:
-        _verify_file(target, artifact, workspace.root, workspace.source_identity)
-        return workspace.document
     if not local_file_exists(
         target,
         workspace.root,
         expected_parent_identity=workspace.source_identity,
     ):
-        raise IntegrityError(f"stale artifact 缺少本機檔案：{target}")
+        raise IntegrityError(f"衍生圖缺少本機檔案：{target}")
+    if artifact["derived_from_sha256"] == parent["sha256"]:
+        _verify_file(target, artifact, workspace.root, workspace.source_identity)
+        return workspace.document
     content, derivation = _produce(
         workspace,
         parent,
@@ -268,11 +273,18 @@ def _rebuild_if_stale(
     )
 
 
+def _report_failure(error: SourceAssetError | OSError) -> int:
+    """把失敗原因寫到 stderr；衍生命令不碰網路，訊息只含本機路徑。"""
+    classified = _classify_local_error(error)
+    print(f"錯誤：{classified}", file=sys.stderr)
+    return classified.exit_code
+
+
 def _summarize_single(operation: Callable[[], None]) -> OperationSummary:
     try:
         operation()
     except (SourceAssetError, OSError) as error:
-        return OperationSummary(0, 0, 1, _classify_local_error(error).exit_code)
+        return OperationSummary(0, 0, 1, _report_failure(error))
     return OperationSummary(1, 0, 0, 0)
 
 
@@ -538,11 +550,11 @@ def _produce(
             "render_tool": RENDER_TOOL,
             "render_tool_version": _poppler_version(),
         }
-    content = _crop_png(parent_content, recipe["crop_box_px"])
+    content, pillow_version = _crop_png(parent_content, recipe["crop_box_px"])
     return content, {
         "crop_box_px": list(recipe["crop_box_px"]),
         "crop_tool": CROP_TOOL,
-        "crop_tool_version": PIL.__version__,
+        "crop_tool_version": pillow_version,
     }
 
 
@@ -616,7 +628,15 @@ def _run_pdftocairo(content: bytes, page: int) -> bytes:
         return rendered.read_bytes()
 
 
-def _crop_png(content: bytes, crop_box: Sequence[int]) -> bytes:
+def _crop_png(content: bytes, crop_box: Sequence[int]) -> tuple[bytes, str]:
+    # 只有裁圖需要 Pillow；fetch、verify 與 bootstrap 維持只用標準函式庫。
+    try:
+        import PIL
+        from PIL import Image
+    except ImportError as error:
+        raise ContractError(
+            "裁圖需要 Pillow，請先安裝 requirements-source-assets.txt"
+        ) from error
     left, top, right, bottom = crop_box
     handle = io.BytesIO()
     try:
@@ -629,4 +649,4 @@ def _crop_png(content: bytes, crop_box: Sequence[int]) -> bytes:
             image.crop((left, top, right, bottom)).save(handle, "PNG")
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise IntegrityError("rendered page 不是可裁切的 PNG") from error
-    return handle.getvalue()
+    return handle.getvalue(), PIL.__version__

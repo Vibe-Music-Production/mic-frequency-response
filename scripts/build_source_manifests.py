@@ -39,7 +39,7 @@ _URL_FIELDS = frozenset(
     }
 )
 _NOTE_FIELD = "note"
-_URL = re.compile(r"https://[^\s\"'()<>#]+")
+_URL = re.compile(r"https://[^\s\"'()<>]+")
 _ANY_URL = re.compile(r"https?://")
 _ENTRY_FIELDS = {
     "mic_slug",

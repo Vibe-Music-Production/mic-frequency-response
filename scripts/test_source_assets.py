@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -2427,6 +2428,68 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(_repair(repo), OperationSummary(2, 0, 0, 0))
         self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
 
+    def test_repair_stale_reports_missing_fresh_descendant_as_integrity_failure(self):
+        repo = _make_verified_chain(self.root)
+        (repo.source / "chart.png").unlink()
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 2)
+        self.assertEqual(_repair(repo), OperationSummary(1, 0, 1, 2))
+
+    def test_repair_stale_keeps_entry_whose_publish_failed_late(self):
+        repo = _make_verified_chain(self.root)
+        self.assertEqual(
+            _crop(repo, artifact_id="chart-02", output="chart-02.png"), self.OK
+        )
+        _update_parent(repo)
+        delegate = AtomicArtifactStore()
+        calls = []
+
+        class LateFailureStore:
+            publish_blob = staticmethod(delegate.publish_blob)
+
+            @staticmethod
+            def publish_manifest(*arguments, **options):
+                delegate.publish_manifest(*arguments, **options)
+                calls.append(1)
+                if len(calls) == 2:
+                    raise OSError("fsync 失敗")
+
+        summary = _repair(
+            repo, context=_derivation_context(store=LateFailureStore(), now=LATER_NOW)
+        )
+
+        self.assertEqual((summary.available, summary.failed), (2, 1))
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+    def test_failures_explain_the_reason_on_stderr(self):
+        repo = _make_verified_chain(self.root)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            _crop(repo, artifact_id="chart-02", output="chart-02.png", crop_box=(0, 0, 9999, 9999))
+        self.assertIn("crop box", stderr.getvalue())
+
+    def test_lifecycle_cli_does_not_require_pillow(self):
+        script = (
+            "import sys; sys.modules['PIL'] = None; import source_assets; "
+            "raise SystemExit(source_assets.main(['verify', '--mic', 'not-a-mic']))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=REPOSITORY_ROOT / "scripts",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 1)
+
+    def test_crop_without_pillow_names_the_requirements_file(self):
+        repo = _make_verified_chain(self.root)
+        stderr = io.StringIO()
+        with patch.dict(sys.modules, {"PIL": None}), redirect_stderr(stderr):
+            summary = _crop(repo, artifact_id="chart-02", output="chart-02.png")
+        self.assertEqual(summary, self.CONTRACT_FAILURE)
+        self.assertIn("requirements-source-assets.txt", stderr.getvalue())
+
     def test_repair_stale_resumes_after_page_manifest_was_published(self):
         repo = _make_verified_chain(self.root)
         _update_parent(repo)
@@ -2508,6 +2571,16 @@ class InventoryMigrationTests(unittest.TestCase):
             {url.split("/")[2] for url in (item.url for item in self.inventory)},
             set(hosts),
         )
+
+    def test_url_fragments_are_not_silently_dropped(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _copy_inventory_repo(td)
+            meta = root / "data" / "shure-sm57" / "meta.yaml"
+            text = meta.read_text(encoding="utf-8")
+            url = next(o.url for o in self.observed if o.mic_slug == "shure-sm57")
+            meta.write_text(text.replace(url, f"{url}#page=5", 1), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                build_draft_documents(root, self.inventory)
 
     def test_inventory_uses_fixed_artifact_names(self):
         by_mic = {}
