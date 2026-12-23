@@ -1,6 +1,6 @@
 from collections.abc import Callable, Sequence
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import io
 from pathlib import Path
@@ -19,6 +19,7 @@ from .commands import (
     _classify_local_error,
     _ensure_source_directory,
     _load_policy,
+    _manifest_paths,
     _utc_timestamp,
     _validate_bootstrap_manifest,
     _validated_mic_directory,
@@ -30,6 +31,7 @@ from .model import (
     Policy,
     SourceAssetError,
     load_manifest,
+    validate_manifest,
 )
 from .storage import (
     DirectoryIdentity,
@@ -130,7 +132,31 @@ def crop_chart(
 
 
 def derive(root: Path, selector: Selector, context: CommandContext) -> OperationSummary:
-    return OperationSummary(0, 0, 1, 99)
+    try:
+        manifest_paths = _manifest_paths(root, selector)
+    except (SourceAssetError, OSError) as error:
+        return OperationSummary(0, 0, 1, _classify_local_error(error).exit_code)
+    if not manifest_paths:
+        return OperationSummary(0, 0, 1, 1)
+    available = 0
+    failed = 0
+    exit_code = 0
+    for manifest_path in manifest_paths:
+        try:
+            workspace = _open_workspace(root, manifest_path, strict=True)
+        except (SourceAssetError, OSError) as error:
+            failed += 1
+            exit_code = max(exit_code, _classify_local_error(error).exit_code)
+            continue
+        for artifact in _derived_in_order(workspace.document):
+            try:
+                _replay(workspace, artifact, context)
+            except (SourceAssetError, OSError) as error:
+                failed += 1
+                exit_code = max(exit_code, _classify_local_error(error).exit_code)
+            else:
+                available += 1
+    return OperationSummary(available, 0, failed, exit_code)
 
 
 def repair_stale(
@@ -140,7 +166,106 @@ def repair_stale(
     accept_new: bool,
     context: CommandContext,
 ) -> OperationSummary:
-    return OperationSummary(0, 0, 1, 99)
+    try:
+        _require_accept_new(accept_new)
+        generated_at = _utc_timestamp(context.now())
+        workspace = _open_workspace(root, _manifest_path(root, mic), strict=False)
+        parent = _require_fresh_artifact(workspace.document, parent_id)
+        _read_verified(workspace, parent)
+    except (SourceAssetError, OSError) as error:
+        return OperationSummary(0, 0, 1, _classify_local_error(error).exit_code)
+
+    available = 0
+    failed_ids: set[str] = set()
+    exit_code = 0
+    selected = {parent_id}
+    for snapshot in _derived_in_order(workspace.document):
+        if snapshot["derived_from"] not in selected:
+            continue
+        selected.add(snapshot["id"])
+        try:
+            if snapshot["derived_from"] in failed_ids:
+                raise IntegrityError(f"parent 重建失敗，略過 descendant：{snapshot['id']}")
+            document = _rebuild_if_stale(workspace, snapshot, generated_at, context)
+        except (SourceAssetError, OSError) as error:
+            failed_ids.add(snapshot["id"])
+            exit_code = max(exit_code, _classify_local_error(error).exit_code)
+        else:
+            workspace = replace(workspace, document=document)
+            available += 1
+    return OperationSummary(available, 0, len(failed_ids), exit_code)
+
+
+def _derived_in_order(document: dict) -> list[dict]:
+    """依 original → rendered-page → chart-crop 的固定推導層次排列。"""
+    return [
+        artifact
+        for role in ("rendered-page", "chart-crop")
+        for artifact in document["artifacts"]
+        if artifact["role"] == role
+    ]
+
+
+def _replay(workspace: _Workspace, artifact: dict, context: CommandContext) -> None:
+    target = resolve_local_path(workspace.mic_dir, artifact["local_path"])
+    if local_file_exists(
+        target,
+        workspace.root,
+        expected_parent_identity=workspace.source_identity,
+    ):
+        _verify_file(target, artifact, workspace.root, workspace.source_identity)
+        return
+    parent = _find_artifact(workspace.document, artifact["derived_from"])
+    content, derivation = _produce(
+        workspace,
+        parent,
+        artifact["role"],
+        artifact["derivation"],
+    )
+    if derivation != artifact["derivation"]:
+        raise ContractError(f"本機工具或版本與 manifest 不同：{artifact['id']}")
+    if _digest(content) != FileDigest(artifact["size_bytes"], artifact["sha256"]):
+        raise IntegrityError(f"重播結果與 manifest 不符：{artifact['id']}")
+    _install(workspace, target, content, None, context)
+
+
+def _rebuild_if_stale(
+    workspace: _Workspace,
+    artifact: dict,
+    generated_at: str,
+    context: CommandContext,
+) -> dict:
+    parent = _find_artifact(workspace.document, artifact["derived_from"])
+    target = resolve_local_path(workspace.mic_dir, artifact["local_path"])
+    if artifact["derived_from_sha256"] == parent["sha256"]:
+        _verify_file(target, artifact, workspace.root, workspace.source_identity)
+        return workspace.document
+    if not local_file_exists(
+        target,
+        workspace.root,
+        expected_parent_identity=workspace.source_identity,
+    ):
+        raise IntegrityError(f"stale artifact 缺少本機檔案：{target}")
+    content, derivation = _produce(
+        workspace,
+        parent,
+        artifact["role"],
+        artifact["derivation"],
+    )
+    identity = {
+        field: artifact[field]
+        for field in ("id", "role", "local_path", "derived_from", "curve_files")
+        if field in artifact
+    }
+    return _record(
+        workspace,
+        identity,
+        parent,
+        derivation,
+        content,
+        generated_at,
+        context,
+    )
 
 
 def _summarize_single(operation: Callable[[], None]) -> OperationSummary:
@@ -162,15 +287,21 @@ def _output_path(output: str) -> str:
     return f"source/{output}"
 
 
-def _open_workspace(root: Path, mic: str) -> _Workspace:
-    slug = Selector.mic(mic).mic_slug
+def _manifest_path(root: Path, mic: str) -> Path:
+    return _manifest_paths(root, Selector.mic(mic))[0]
+
+
+def _open_workspace(root: Path, manifest_path: Path, *, strict: bool) -> _Workspace:
+    """載入單一麥克風的 manifest；strict 時拒絕 pending 與 stale。"""
     policy = _load_policy(root)
-    manifest_path = root / "data" / slug / "source-manifest.json"
     mic_dir = _validated_mic_directory(root, manifest_path)
     mic_identity = capture_local_directory_identity(mic_dir, root)
-    # 其他原檔可能還在 bootstrap，因此產生衍生圖時允許未提交的 pending draft。
-    document = load_manifest(manifest_path, allow_pending=True)
-    _validate_except_staleness(document, mic_dir, policy)
+    # 其他原檔可能還在 bootstrap，因此人工產生衍生圖時允許未提交的 pending draft。
+    document = load_manifest(manifest_path, allow_pending=not strict)
+    if strict:
+        validate_manifest(document, mic_dir, policy, allow_pending=False)
+    else:
+        _validate_except_staleness(document, mic_dir, policy)
     source_identity = capture_local_directory_identity(
         _ensure_source_directory(mic_dir, root),
         root,
@@ -211,9 +342,7 @@ def _find_artifact(document: dict, artifact_id: str) -> dict | None:
 
 
 def _require_fresh_parent(document: dict, parent_id: str, role: str) -> dict:
-    parent = _find_artifact(document, parent_id)
-    if parent is None or parent["availability"] != "available":
-        raise ContractError(f"parent 必須是 available artifact：{parent_id}")
+    parent = _require_available(document, parent_id)
     if role == "rendered-page":
         valid = (
             parent["role"] == "original" and parent["media_type"] == "application/pdf"
@@ -222,13 +351,25 @@ def _require_fresh_parent(document: dict, parent_id: str, role: str) -> dict:
         valid = parent["role"] == "rendered-page"
     if not valid:
         raise ContractError(f"{role} 不可由此 parent 產生：{parent_id}")
-    ancestor = parent
+    return _require_fresh_artifact(document, parent_id)
+
+
+def _require_available(document: dict, artifact_id: str) -> dict:
+    artifact = _find_artifact(document, artifact_id)
+    if artifact is None or artifact["availability"] != "available":
+        raise ContractError(f"parent 必須是 available artifact：{artifact_id}")
+    return artifact
+
+
+def _require_fresh_artifact(document: dict, artifact_id: str) -> dict:
+    artifact = _require_available(document, artifact_id)
+    ancestor = artifact
     while "derived_from" in ancestor:
         grandparent = _find_artifact(document, ancestor["derived_from"])
         if ancestor["derived_from_sha256"] != grandparent["sha256"]:
             raise IntegrityError(f"parent 已過期，必須先重建：{ancestor['id']}")
         ancestor = grandparent
-    return parent
+    return artifact
 
 
 def _generate(
@@ -239,7 +380,7 @@ def _generate(
     context: CommandContext,
 ) -> None:
     generated_at = _utc_timestamp(context.now())
-    workspace = _open_workspace(root, mic)
+    workspace = _open_workspace(root, _manifest_path(root, mic), strict=False)
     existing = _find_artifact(workspace.document, identity["id"])
     if existing is not None and any(
         existing.get(field) != identity[field]

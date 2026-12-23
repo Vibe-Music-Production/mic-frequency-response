@@ -16,7 +16,12 @@ from source_assets_lib.commands import (
     fetch,
     verify,
 )
-from source_assets_lib.derivation import crop_chart, render_page
+from source_assets_lib.derivation import (
+    crop_chart,
+    derive,
+    render_page,
+    repair_stale,
+)
 from source_assets_lib.model import ContractError
 from source_assets_lib.network import PinnedHTTPSClient
 from source_assets_lib.storage import AtomicArtifactStore
@@ -60,6 +65,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "fetch":
             summary = fetch(REPOSITORY_ROOT, selector, context)
+        elif args.command == "derive":
+            summary = derive(REPOSITORY_ROOT, selector, context)
+        elif args.command == "repair-stale":
+            summary = repair_stale(
+                REPOSITORY_ROOT,
+                args.mic,
+                args.parent,
+                args.accept_new,
+                context,
+            )
         elif args.command == "render-page":
             summary = render_page(
                 REPOSITORY_ROOT,
@@ -91,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="source_assets.py")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("bootstrap", "fetch", "verify"):
+    for name in ("bootstrap", "fetch", "derive", "verify"):
         command = commands.add_parser(name)
         selector = command.add_mutually_exclusive_group(required=True)
         selector.add_argument("--all", action="store_true")
@@ -100,12 +115,14 @@ def _build_parser() -> argparse.ArgumentParser:
             command.add_argument("--accept-new", action="store_true", required=True)
     render = commands.add_parser("render-page")
     crop = commands.add_parser("crop-chart")
-    for command in (render, crop):
+    repair = commands.add_parser("repair-stale")
+    for command in (render, crop, repair):
         command.add_argument("--mic", metavar="SLUG", type=_parse_mic_slug, required=True)
-        command.add_argument("--id", required=True)
         command.add_argument("--from", dest="parent", metavar="ID", required=True)
-        command.add_argument("--output", metavar="FILE.png", required=True)
         command.add_argument("--accept-new", action="store_true", required=True)
+    for command in (render, crop):
+        command.add_argument("--id", required=True)
+        command.add_argument("--output", metavar="FILE.png", required=True)
     render.add_argument("--page", type=int, required=True)
     render.add_argument("--render-dpi", type=int, required=True)
     crop.add_argument("--curve", metavar="FILE.csv", action="append", required=True)

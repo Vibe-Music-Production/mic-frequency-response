@@ -38,7 +38,12 @@ from source_assets_lib.commands import (
     fetch,
     verify,
 )
-from source_assets_lib.derivation import crop_chart, render_page
+from source_assets_lib.derivation import (
+    crop_chart,
+    derive,
+    render_page,
+    repair_stale,
+)
 from source_assets_lib import (
     AtomicArtifactStore,
     ContractError,
@@ -566,6 +571,43 @@ def _crop(repo, **overrides):
     }
     arguments.update(overrides)
     return crop_chart(repo.root, repo.slug, **arguments)
+
+
+class SimulatedCrash(BaseException):
+    """模擬行程在圖檔發布後、manifest 發布前中斷。"""
+
+
+class CrashAfterBlobStore:
+    def __init__(self):
+        self.delegate = AtomicArtifactStore()
+
+    def publish_blob(self, *arguments, **options):
+        return self.delegate.publish_blob(*arguments, **options)
+
+    def publish_manifest(self, *arguments, **options):
+        raise SimulatedCrash()
+
+
+def _make_verified_chain(root):
+    repo = _make_derivation_repo(root)
+    for summary in (_render(repo), _crop(repo)):
+        if summary.exit_code != 0:
+            raise AssertionError(summary)
+    return repo
+
+
+def _update_parent(repo):
+    repo.replace_original(_pdf_bytes(colors=("yellow", "gray")))
+
+
+def _repair(repo, **overrides):
+    arguments = {
+        "parent_id": PARENT_ID,
+        "accept_new": True,
+        "context": _derivation_context(now=LATER_NOW),
+    }
+    arguments.update(overrides)
+    return repair_stale(repo.root, repo.slug, **arguments)
 
 
 class InterfaceExistenceTests(unittest.TestCase):
@@ -1814,6 +1856,34 @@ class CLITests(unittest.TestCase):
                         source_assets_cli.main(argv)
                     self.assertEqual(raised.exception.code, 2)
 
+    def test_cli_derive_and_repair_stale_run_end_to_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_verified_chain(td)
+            (repo.source / "chart.png").unlink()
+            stdout = io.StringIO()
+            with (
+                patch.object(source_assets_cli, "REPOSITORY_ROOT", Path(td)),
+                redirect_stdout(stdout),
+            ):
+                derived = source_assets_cli.main(["derive", "--all"])
+                _update_parent(repo)
+                repaired = source_assets_cli.main(
+                    ["repair-stale", "--mic", repo.slug, "--from", PARENT_ID, "--accept-new"]
+                )
+            self.assertEqual((derived, repaired), (0, 0))
+            self.assertEqual(
+                stdout.getvalue(), "available=2 unavailable=0 failed=0\n" * 2
+            )
+            for argv in (
+                ["derive"],
+                ["repair-stale", "--all", "--from", PARENT_ID, "--accept-new"],
+                ["repair-stale", "--mic", repo.slug, "--from", PARENT_ID],
+            ):
+                with self.subTest(argv=argv), redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as raised:
+                        source_assets_cli.main(argv)
+                    self.assertEqual(raised.exception.code, 2)
+
     def test_cli_rejects_invalid_mic_slug_as_an_argument_error(self):
         stderr = io.StringIO()
         with redirect_stderr(stderr):
@@ -2202,6 +2272,154 @@ class DerivationTests(unittest.TestCase):
         )
         self.assertEqual(_render(repo), self.OK)
         self.assertEqual(repo.artifact(PAGE_ID)["local_path"], "source/page-01.png")
+
+    def test_derive_restores_missing_images_without_changing_manifest(self):
+        repo = _make_verified_chain(self.root)
+        before = repo.snapshot()
+        (repo.source / "page-01.png").unlink()
+        (repo.source / "chart.png").unlink()
+
+        summary = derive(repo.root, Selector.all(), _derivation_context(now=LATER_NOW))
+
+        self.assertEqual(summary, OperationSummary(2, 0, 0, 0))
+        self.assertEqual(repo.snapshot(), before)
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+    def test_derive_restores_regardless_of_manifest_order(self):
+        repo = _make_verified_chain(self.root)
+        document = repo.document()
+        document["artifacts"].reverse()
+        repo.write(document)
+        before = repo.snapshot()
+        (repo.source / "page-01.png").unlink()
+        (repo.source / "chart.png").unlink()
+
+        summary = derive(repo.root, Selector.mic(repo.slug), _derivation_context())
+
+        self.assertEqual(summary, OperationSummary(2, 0, 0, 0))
+        self.assertEqual(repo.snapshot(), before)
+
+    def test_derive_never_overwrites_modified_image(self):
+        repo = _make_verified_chain(self.root)
+        (repo.source / "chart.png").write_bytes(b"\x89PNG\r\n\x1a\nmodified")
+        self.assert_rejected_unchanged(
+            repo,
+            lambda: derive(repo.root, Selector.all(), _derivation_context()),
+            OperationSummary(1, 0, 1, 2),
+        )
+
+    def test_derive_requires_recorded_tool_and_version(self):
+        repo = _make_verified_chain(self.root)
+        (repo.source / "chart.png").unlink()
+        original = repo.artifact(CHART_ID)["derivation"]
+        for change in ({"crop_tool_version": "0.0.1"}, {"crop_tool": "ImageMagick"}):
+            with self.subTest(change=change):
+                repo.set_artifact(CHART_ID, derivation={**original, **change})
+                self.assert_rejected_unchanged(
+                    repo,
+                    lambda: derive(repo.root, Selector.all(), _derivation_context()),
+                    OperationSummary(1, 0, 1, 1),
+                )
+
+    def test_derive_rejects_replay_hash_mismatch_without_leaving_files(self):
+        repo = _make_verified_chain(self.root)
+        (repo.source / "chart.png").unlink()
+        repo.set_artifact(CHART_ID, sha256="0" * 64)
+        self.assert_rejected_unchanged(
+            repo,
+            lambda: derive(repo.root, Selector.all(), _derivation_context()),
+            OperationSummary(1, 0, 1, 2),
+        )
+
+    def test_derive_counts_missing_original_and_its_descendants(self):
+        repo = _make_verified_chain(self.root)
+        for path in repo.source.iterdir():
+            path.unlink()
+        self.assert_rejected_unchanged(
+            repo,
+            lambda: derive(repo.root, Selector.all(), _derivation_context()),
+            OperationSummary(0, 0, 2, 2),
+        )
+
+    def test_derive_rejects_stale_chain(self):
+        repo = _make_verified_chain(self.root)
+        _update_parent(repo)
+        self.assert_rejected_unchanged(
+            repo,
+            lambda: derive(repo.root, Selector.all(), _derivation_context()),
+            self.INTEGRITY_FAILURE,
+        )
+
+    def test_repair_stale_rebuilds_descendants_in_topological_order(self):
+        repo = _make_verified_chain(self.root)
+        document = repo.document()
+        document["artifacts"].reverse()
+        repo.write(document)
+        old_page = repo.artifact(PAGE_ID)
+        _update_parent(repo)
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 2)
+
+        self.assertEqual(_repair(repo), OperationSummary(2, 0, 0, 0))
+
+        page = repo.artifact(PAGE_ID)
+        chart = repo.artifact(CHART_ID)
+        self.assertNotEqual(page["sha256"], old_page["sha256"])
+        self.assertEqual(page["derived_from_sha256"], repo.artifact(PARENT_ID)["sha256"])
+        self.assertEqual(chart["derived_from_sha256"], page["sha256"])
+        self.assertEqual(page["generated_at"], "2026-07-16T12:00:00Z")
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+    def test_repair_stale_leaves_fresh_chain_untouched(self):
+        repo = _make_verified_chain(self.root)
+        self.assert_rejected_unchanged(
+            repo, lambda: _repair(repo), OperationSummary(2, 0, 0, 0)
+        )
+
+    def test_repair_stale_requires_accept_new_and_fresh_known_parent(self):
+        repo = _make_verified_chain(self.root)
+        _update_parent(repo)
+        for overrides, expected in (
+            ({"accept_new": False}, self.CONTRACT_FAILURE),
+            ({"parent_id": "missing"}, self.CONTRACT_FAILURE),
+            ({"parent_id": PAGE_ID}, self.INTEGRITY_FAILURE),
+        ):
+            with self.subTest(overrides=overrides):
+                self.assert_rejected_unchanged(
+                    repo, lambda: _repair(repo, **overrides), expected
+                )
+
+    def test_repair_stale_refuses_unknown_modification(self):
+        repo = _make_verified_chain(self.root)
+        _update_parent(repo)
+        (repo.source / "page-01.png").write_bytes(b"\x89PNG\r\n\x1a\nunknown")
+        self.assert_rejected_unchanged(
+            repo, lambda: _repair(repo), OperationSummary(0, 0, 2, 2)
+        )
+
+    def test_repair_stale_recovers_after_blob_publish_crash(self):
+        repo = _make_verified_chain(self.root)
+        _update_parent(repo)
+        manifest_before = repo.manifest.read_bytes()
+        page_before = (repo.source / "page-01.png").read_bytes()
+
+        with self.assertRaises(SimulatedCrash):
+            _repair(repo, context=_derivation_context(store=CrashAfterBlobStore()))
+
+        self.assertEqual(repo.manifest.read_bytes(), manifest_before)
+        self.assertNotEqual((repo.source / "page-01.png").read_bytes(), page_before)
+        self.assertEqual(_repair(repo), OperationSummary(2, 0, 0, 0))
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+    def test_repair_stale_resumes_after_page_manifest_was_published(self):
+        repo = _make_verified_chain(self.root)
+        _update_parent(repo)
+        self.assertEqual(_render(repo), self.OK)
+        chart_before = repo.artifact(CHART_ID)
+
+        self.assertEqual(_repair(repo), OperationSummary(2, 0, 0, 0))
+
+        self.assertNotEqual(repo.artifact(CHART_ID), chart_before)
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
 
 
 class NetworkPolicyTests(unittest.TestCase):
