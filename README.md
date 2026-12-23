@@ -120,7 +120,36 @@ license_note: "資料為 frequency→dB 的事實對應，非原圖之重製。�
 
 - 本 repo 只收錄**原廠數值或數位化後的資料點**（frequency→dB 的事實對應），不收錄原圖。
 - **原廠頻響圖 PNG 本身受版權，不收錄進本 repo**（見 `.gitignore`）。`meta.yaml` 只記錄來源出處 URL。
+- 原廠 PDF／SVG 與由它們產生的審閱圖是 **local-only**：只放在各麥克風已忽略的 `data/<slug>/source/`，永遠不進 Git。
 - 每條曲線都必須在 `meta.yaml` 標明來源與轉換方法，尊重原始出處並避免誤稱資料層級。
+
+## 原始檔的本機保存（#19）
+
+`scripts/source_assets.py` 負責下載、核對與重建 `data/<slug>/source/` 裡的原廠檔案。Git 只追蹤 `data/<slug>/source-manifest.json`，內容是官方 URL、SHA-256、大小與頁碼，不含原廠檔案本身。需要 Python 3.12 以上與 Poppler（`pdftocairo`）。
+
+> **目前進度**：工具與來源清單（`config/source-inventory-v1.json`，44 支麥克風、55 筆來源）已完成；各麥克風的 `source-manifest.json` 要等首次下載並人工審閱後才會加入。加入之前，下面的還原指令會回報找不到 `source-manifest.json`。
+
+fresh clone 後依序執行：
+
+```bash
+python3 -m pip install -r requirements-source-assets.txt
+python3 scripts/source_assets.py fetch --all
+python3 scripts/source_assets.py derive --all
+python3 scripts/source_assets.py verify --all
+```
+
+| 指令 | 用途 | 會不會改 manifest |
+|---|---|---|
+| `fetch` | 依 manifest 下載原始檔，SHA-256 不符就拒絕 | 不會 |
+| `derive` | 依 manifest 的指令重建審閱圖 | 不會 |
+| `verify` | 離線核對本機檔案與 manifest | 不會 |
+| `bootstrap --accept-new` | 首次下載並記錄 SHA-256 | 會 |
+| `render-page`／`crop-chart` | 從 PDF 頁面產生 300 DPI 審閱圖、從頁面裁出圖表 | 會 |
+| `repair-stale --accept-new` | 原始檔更新後，重建受影響的審閱圖 | 會 |
+
+`--accept-new` 表示你已經親自看過官方來源並願意信任新內容，不要放進自動化流程。
+
+維護來源清單時，用 `python3 scripts/build_source_manifests.py --check` 核對清單與 `meta.yaml` 是否一致；`--write-drafts` 會產生 `pending` 草稿，草稿不得直接 commit。
 
 ## 狀態
 

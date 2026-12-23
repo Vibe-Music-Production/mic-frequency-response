@@ -1,12 +1,15 @@
 # === 原廠來源圖不進版控（版權）===
-# data/ 底下只收數位化後的 CSV + meta.yaml，原始頻響圖片留 local
+# data/ 底下只收數位化後的 CSV、meta.yaml 與 source-manifest.json，原廠檔案留 local
 data/**/*.png
 data/**/*.jpg
 data/**/*.jpeg
 data/**/*.gif
 data/**/*.webp
 data/**/*.bmp
+data/**/*.tif
 data/**/*.tiff
+data/**/*.avif
+data/**/*.svg
 data/**/*.pdf
 data/**/source/
 

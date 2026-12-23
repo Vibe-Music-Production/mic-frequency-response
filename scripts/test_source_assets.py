@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -5085,6 +5086,68 @@ class ManifestContractTests(unittest.TestCase):
             (ContractError.exit_code, IntegrityError.exit_code, RemoteError.exit_code),
             (1, 2, 2),
         )
+
+
+class RepositoryPolicyTests(unittest.TestCase):
+    """原廠檔案不得進版控，且操作文件要能照著做。"""
+
+    BLOB_NAMES = tuple(
+        f"chart.{suffix}"
+        for suffix in (
+            "pdf", "svg", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "avif",
+        )
+    ) + ("source/original.bin",)
+
+    def _git(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(REPOSITORY_ROOT), *arguments],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_vendor_blobs_are_ignored(self) -> None:
+        for name in self.BLOB_NAMES:
+            with self.subTest(name=name):
+                result = self._git("check-ignore", "-q", "--no-index", f"data/shure-sm58/{name}")
+                self.assertEqual(result.returncode, 0)
+
+    def test_manifests_are_not_ignored(self) -> None:
+        result = self._git(
+            "check-ignore", "-q", "--no-index", "data/shure-sm58/source-manifest.json"
+        )
+        self.assertEqual(result.returncode, 1)
+
+    def test_no_vendor_blob_is_tracked(self) -> None:
+        tracked = self._git("ls-files", "--", "data").stdout.splitlines()
+        self.assertTrue(tracked)
+        suffixes = {Path(name).suffix for name in self.BLOB_NAMES} - {".bin"}
+        blobs = [
+            path for path in tracked
+            if Path(path).suffix.lower() in suffixes or "source" in Path(path).parts
+        ]
+        self.assertEqual(blobs, [])
+
+    def test_readme_documents_the_fresh_clone_sequence_in_order(self) -> None:
+        readme = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
+        sequence = "\n".join((
+            "python3 -m pip install -r requirements-source-assets.txt",
+            "python3 scripts/source_assets.py fetch --all",
+            "python3 scripts/source_assets.py derive --all",
+            "python3 scripts/source_assets.py verify --all",
+        ))
+        self.assertTrue(sequence in readme, "README 缺少 fresh clone 還原順序")
+
+    def test_documents_name_the_local_only_source_directory(self) -> None:
+        for relative in (
+            "README.md",
+            "data/README.md",
+            "skills/digitize-frequency-response/SKILL.md",
+            "skills/digitize-polar-pattern/SKILL.md",
+        ):
+            with self.subTest(path=relative):
+                text = (REPOSITORY_ROOT / relative).read_text(encoding="utf-8")
+                self.assertTrue("local-only" in text and "source/" in text)
 
 
 if __name__ == "__main__":
