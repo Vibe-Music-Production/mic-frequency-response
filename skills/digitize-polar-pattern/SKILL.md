@@ -30,7 +30,7 @@ description: >
 
 ### 1. 取得官方來源並辨識圖表
 
-從原廠產品頁、規格書、使用手冊或官方資產取得 polar 圖，並記錄 URL、頁碼／圖名及取得日期。原圖只放 scratch 或 repo 外，不 commit。
+從原廠產品頁、規格書、使用手冊或官方資產取得 polar 圖，並記錄 URL、頁碼／圖名及取得日期。原廠 PDF／SVG 與審閱圖是 local-only：放在已忽略的 `data/<slug>/source/`（以 `scripts/source_assets.py` 管理，新麥克風的步驟見 `data/README.md`），其餘暫存圖放 scratch 或 repo 外；都不 commit。
 
 每張圖都要從標籤與 LEGEND 確認：
 

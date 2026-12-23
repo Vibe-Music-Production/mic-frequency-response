@@ -10,6 +10,8 @@ CSV 是本專案供應用程式讀取的正式 **data contract**。每支麥克�
 data/
 └── <brand>-<model>/          # 全小寫、以 - 連接，例：shure-sm7b
     ├── meta.yaml
+    ├── source-manifest.json                  # 原始檔的 URL、SHA-256 與頁碼（#19，審閱後加入）
+    ├── source/                               # local-only：原廠 PDF／SVG 與審閱圖，不進 Git
     ├── frequency-response--<condition>.csv   # freq_hz,level_db（頻率遞增）
     ├── polar-pattern--<freq>hz.csv           # angle_deg,level_db（一頻率一檔）
     └── ...
@@ -50,7 +52,8 @@ data/
 3. 頻響 CSV 裁在 `frequency_range_hz` 內，只保留來源中已有的點；不要補端點、插值或外推。
 4. 把 CSV 放到 `data/<brand>-<model>/`，並在對應 `curves[]` 加入 `data_origin`、`digitization_method` 與 `reproduction_status`。
 5. 官方圖表數位化必須加入 `verification`（polar 使用 `polar_verification`），記錄校準、參數、overlay 統計或向量交叉驗證。
-6. **不要**把原廠 PDF／SVG／圖片 commit 進來（`.gitignore` 已擋 `data/` 下的圖片）。
+6. **不要**把原廠 PDF／SVG／圖片 commit 進來。它們是 local-only，只放在 `data/<slug>/source/`（`.gitignore` 已擋整個目錄與 `data/` 下的圖檔）；保存與還原方式見根目錄 README 的「原始檔的本機保存」。
+7. 新增麥克風時，同步在 `config/source-inventory-v1.json` 加入它的來源，更新 `InventoryMigrationTests` 的固定數量，再手動建立該麥克風的 `pending` `source-manifest.json`，才能執行 `bootstrap --mic <slug> --accept-new`。
 
 若驗證統計來自裁切前的完整 trace，而正式 CSV 已依原廠範圍或來源缺口刪列，請使用
 `verification_relation: retained-unmodified-subset-of-verified-trace`，並在 `verification.scope_note`

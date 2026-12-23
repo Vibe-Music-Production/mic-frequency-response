@@ -33,7 +33,7 @@ description: >
 - 型號已知時，先找原廠產品頁、規格書、使用手冊或官方資產 CDN。優先使用原廠數值，其次是官方向量圖，最後才是官方點陣圖。
 - 使用者提供 URL、PDF 或截圖時，先確認它能追溯到原廠發布頁面；第三方重繪圖不能當正式來源。
 - 在 `source` 記錄 URL、頁碼／資產 URL、圖名與取得日期。
-- PDF、SVG、PNG 與截圖只放 job scratch 或 repo 外，絕不 commit。
+- 原廠 PDF／SVG 與審閱圖是 local-only：放在已忽略的 `data/<slug>/source/`（以 `scripts/source_assets.py` 管理，新麥克風的步驟見 `data/README.md`），其餘暫存圖與截圖放 job scratch 或 repo 外。兩者都絕不 commit。
 
 官方下載位置會改動。從現行產品頁找資產連結；規格表沒有曲線時，再查同型號的官方手冊或其他官方文件。找不到官方來源就停止，不以第三方圖補位。
 
