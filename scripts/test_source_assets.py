@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 
+from collections import Counter
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -16,11 +17,17 @@ from unittest.mock import patch
 import PIL
 from PIL import Image
 
+import build_source_manifests as builder_module
 import source_assets as source_assets_cli
 import source_assets_lib.commands as commands_module
 import source_assets_lib.derivation as derivation_module
 import source_assets_lib.storage as storage_module
 import source_assets_lib.network as network_module
+from build_source_manifests import (
+    build_draft_documents,
+    extract_source_observations,
+    load_inventory,
+)
 from source_assets_lib.network import (
     DownloadRequest,
     DownloadResult,
@@ -446,6 +453,7 @@ def _make_unavailable_repo(root):
     return mic_dir, manifest
 
 
+INVENTORY_PATH = REPOSITORY_ROOT / "config" / "source-inventory-v1.json"
 PARENT_ID = "official-specification"
 PAGE_ID = "frequency-response-page"
 CHART_ID = "frequency-response-chart"
@@ -620,6 +628,14 @@ class InterfaceExistenceTests(unittest.TestCase):
             library / "network.py",
             library / "storage.py",
             Path(__file__).parent / "source_assets.py",
+        ]
+        missing_paths = [str(path) for path in expected if not path.is_file()]
+        self.assertEqual(missing_paths, [])
+
+    def test_inventory_and_draft_builder_exist(self):
+        expected = [
+            INVENTORY_PATH,
+            Path(__file__).parent / "build_source_manifests.py",
         ]
         missing_paths = [str(path) for path in expected if not path.is_file()]
         self.assertEqual(missing_paths, [])
@@ -2420,6 +2436,236 @@ class DerivationTests(unittest.TestCase):
 
         self.assertNotEqual(repo.artifact(CHART_ID), chart_before)
         self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+
+def _copy_inventory_repo(root):
+    """只複製離線盤點需要的檔案，測試不會寫入真正的 data tree。"""
+    root = Path(root)
+    shutil.copytree(REPOSITORY_ROOT / "config", root / "config")
+    for meta in (REPOSITORY_ROOT / "data").glob("*/meta.yaml"):
+        target = root / "data" / meta.parent.name
+        target.mkdir(parents=True)
+        shutil.copy(meta, target)
+        for curve in meta.parent.glob("*.csv"):
+            shutil.copy(curve, target)
+    return root
+
+
+class InventoryMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.observed = extract_source_observations(REPOSITORY_ROOT)
+        self.inventory = load_inventory(INVENTORY_PATH)
+
+    def test_inventory_matches_all_meta_source_observations(self):
+        self.assertEqual(len({item.url for item in self.observed}), 55)
+        self.assertEqual(len(self.observed), 55)
+        self.assertEqual(len(self.inventory), 55)
+        self.assertEqual(
+            {item.key() for item in self.observed},
+            {item.key() for item in self.inventory},
+        )
+
+    def test_observations_cover_every_microphone_and_curve(self):
+        curves = {item.mic_slug: item.curve_files for item in self.observed}
+        self.assertEqual(len(curves), 44)
+        self.assertEqual(sum(len(files) for files in curves.values()), 57)
+        self.assertEqual(
+            {slug: len(files) for slug, files in curves.items() if len(files) > 1},
+            {
+                "akg-d112-mkii": 2,
+                "shure-beta52a": 4,
+                "shure-beta57a": 4,
+                "shure-beta58a": 4,
+                "shure-beta87a": 2,
+                "shure-ksm137": 2,
+                "shure-sm35": 2,
+            },
+        )
+
+    def test_inventory_classification_matches_fixed_contract(self):
+        self.assertEqual(
+            Counter(
+                (item.source_field, item.role, item.media_type)
+                for item in self.inventory
+            ),
+            {
+                ("source.url", "original", "application/pdf"): 38,
+                ("source.spec_sheet", "original", "application/pdf"): 2,
+                ("source.alt_source", "original", "application/pdf"): 1,
+                ("source.also_published_at", "original", "application/pdf"): 1,
+                ("source.note", "original", "application/pdf"): 1,
+                ("source.asset", "original", "image/svg+xml"): 4,
+                ("source.url", "product-page", None): 6,
+                ("source.product_page", "product-page", None): 1,
+                ("source.landing_page", "documentation-page", None): 1,
+            },
+        )
+        hosts = json.loads(
+            (REPOSITORY_ROOT / "config" / "source-hosts.json").read_text("utf-8")
+        )["hosts"]
+        self.assertEqual(
+            {url.split("/")[2] for url in (item.url for item in self.inventory)},
+            set(hosts),
+        )
+
+    def test_inventory_uses_fixed_artifact_names(self):
+        by_mic = {}
+        for item in self.inventory:
+            if item.kind == "artifact":
+                by_mic.setdefault(item.mic_slug, []).append(item)
+        self.assertEqual(len(by_mic), 44)
+        for slug, items in by_mic.items():
+            with self.subTest(slug=slug):
+                extension = "svg" if items[0].media_type == "image/svg+xml" else "pdf"
+                expected = [("official-primary", f"source/original.{extension}")]
+                if len(items) == 2:
+                    expected.append(
+                        ("official-alternate-1", "source/original-alternate-1.pdf")
+                    )
+                self.assertEqual(
+                    [(item.artifact_id, item.local_path) for item in items], expected
+                )
+
+    def test_inventory_pages_follow_meta_except_reviewed_corrections(self):
+        differences = {}
+        for item in self.inventory:
+            if item.artifact_id != "official-primary" or item.media_type != "application/pdf":
+                continue
+            meta = (REPOSITORY_ROOT / "data" / item.mic_slug / "meta.yaml").read_text("utf-8")
+            line = next(
+                (line for line in meta.splitlines() if line.startswith("  page:")), ""
+            )
+            stated = line.removeprefix("  page:").split("#")[0].strip()
+            if stated != str(item.physical_page):
+                differences[item.mic_slug] = item.physical_page
+        self.assertEqual(
+            differences,
+            {
+                "akg-c451-b": 15,
+                "audio-technica-at2020": None,
+                "shure-ksm8": 8,
+            },
+        )
+        self.assertEqual(
+            sorted(
+                item.mic_slug
+                for item in self.inventory
+                if item.media_type == "application/pdf" and item.physical_page is None
+            ),
+            ["audio-technica-at2020", "shure-beta52a", "shure-beta91a", "shure-sm35"],
+        )
+
+    def test_urls_exclude_prose_and_keep_opaque_paths(self):
+        urls = {item.mic_slug: item.url for item in self.observed if item.source_field == "source.asset"}
+        self.assertTrue(
+            urls["neumann-km184"].endswith(
+                "/Zz04ZGEzMDgxNGRjMjAxMWYwOTcyOWFhNzJhZjY2MTljMg=="
+            )
+        )
+        for item in self.observed:
+            self.assertNotRegex(item.url, r"[\s()\"#]")
+
+    def test_drafts_are_valid_pending_manifests_and_nothing_is_written(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _copy_inventory_repo(td)
+            before = sorted(root.rglob("*"))
+
+            documents = build_draft_documents(root, self.inventory)
+
+            self.assertEqual(sorted(root.rglob("*")), before)
+            self.assertEqual(len(documents), 44)
+            artifacts = [
+                artifact
+                for document in documents.values()
+                for artifact in document["artifacts"]
+            ]
+            self.assertEqual(
+                Counter(item["availability"] for item in artifacts), {"pending": 47}
+            )
+            self.assertEqual(
+                sum(len(document["references"]) for document in documents.values()), 8
+            )
+            policy = commands_module._load_policy(root)
+            for slug, document in documents.items():
+                validate_manifest(document, root / "data" / slug, policy, True)
+
+    def test_drafts_reject_inventory_that_does_not_match_meta(self):
+        first = next(item for item in self.inventory if item.kind == "artifact")
+        rest = [item for item in self.inventory if item is not first]
+        for name, inventory in (
+            ("missing", rest),
+            ("duplicate", [*self.inventory, first]),
+            ("moved", [*rest, replace(first, url=first.url + "x")]),
+            ("curves", [*rest, replace(first, curve_files=("other.csv",))]),
+            ("host", [*rest, replace(first, allowed_hosts=("evil.example",))]),
+        ):
+            with self.subTest(name=name), self.assertRaises(ContractError):
+                build_draft_documents(REPOSITORY_ROOT, inventory)
+
+    def test_load_inventory_rejects_malformed_entries(self):
+        document = json.loads(INVENTORY_PATH.read_text("utf-8"))
+        artifact = next(item for item in document["sources"] if item["kind"] == "artifact")
+        reference = next(item for item in document["sources"] if item["kind"] == "reference")
+        cases = (
+            {**artifact, "unknown": 1},
+            {key: value for key, value in artifact.items() if key != "url"},
+            {**artifact, "physical_page": 0},
+            {**artifact, "physical_page": True},
+            {**artifact, "role": "product-page"},
+            {**artifact, "media_type": "image/png"},
+            {**artifact, "url": "http://www.akg.com/x.pdf"},
+            {**artifact, "url": artifact["url"] + "?X-Amz-Signature=abc"},
+            {**reference, "artifact_id": "official-primary"},
+            {**reference, "role": "original"},
+        )
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "inventory.json"
+            for case in cases:
+                with self.subTest(case=case):
+                    path.write_text(json.dumps({"schema_version": 1, "sources": [case]}))
+                    with self.assertRaises(ContractError):
+                        load_inventory(path)
+
+    def test_observation_rejects_url_outside_controlled_fields(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _copy_inventory_repo(td)
+            meta = root / "data" / "shure-sm58" / "meta.yaml"
+            meta.write_text(
+                meta.read_text("utf-8").replace(
+                    "source:\n",
+                    "source:\n  mirror: https://pubs.shure.com/other.pdf\n",
+                    1,
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ContractError):
+                extract_source_observations(root)
+
+    def test_cli_checks_and_writes_drafts_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _copy_inventory_repo(td)
+            stdout = io.StringIO()
+            with (
+                patch.object(builder_module, "REPOSITORY_ROOT", root),
+                redirect_stdout(stdout),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(builder_module.main(["--check"]), 0)
+                self.assertEqual(list(root.glob("data/*/source-manifest.json")), [])
+                self.assertEqual(builder_module.main(["--write-drafts"]), 0)
+                manifests = sorted(root.glob("data/*/source-manifest.json"))
+                self.assertEqual(len(manifests), 44)
+                self.assertEqual(builder_module.main(["--write-drafts"]), 0)
+
+                manifests[-1].write_text("{}", encoding="utf-8")
+                manifests[0].unlink()
+                self.assertEqual(builder_module.main(["--write-drafts"]), 1)
+                self.assertEqual(manifests[-1].read_text("utf-8"), "{}")
+                self.assertFalse(manifests[0].exists())
+            self.assertIn(
+                "microphones=44 sources=55 originals=47 references=8 pages_to_review=4",
+                stdout.getvalue(),
+            )
 
 
 class NetworkPolicyTests(unittest.TestCase):

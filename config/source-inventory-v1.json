@@ -1,0 +1,925 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "mic_slug": "akg-c214",
+      "source_field": "source.url",
+      "url": "https://www.akg.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dw6010fca7/pdfs/AKG_C214_Polar_Patterns.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.akg.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "akg-c414-xlii",
+      "source_field": "source.url",
+      "url": "https://www.akg.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dwbf37457b/pdfs/AKG_C414XLII_Polar_Patterns.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.akg.com"
+      ],
+      "physical_page": 3,
+      "curve_files": [
+        "frequency-response--cardioid.csv"
+      ]
+    },
+    {
+      "mic_slug": "akg-c451-b",
+      "source_field": "source.url",
+      "url": "https://www.akg.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dw5a8d3a21/pdfs/AKG_C451B_Manual.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.akg.com"
+      ],
+      "physical_page": 15,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "akg-d112-mkii",
+      "source_field": "source.url",
+      "url": "https://www.akg.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dwef0475a5/pdfs/AKG_d112_mkII_cutsheet.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.akg.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--proximity-10cm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "akg-d5",
+      "source_field": "source.url",
+      "url": "https://www.akg.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dwe58bf499/pdfs/AKG_D5_D5S_Manual.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.akg.com"
+      ],
+      "physical_page": 21,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audio-technica-at2020",
+      "source_field": "source.url",
+      "url": "https://docs.audio-technica.com/us/at2020_english.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "docs.audio-technica.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audio-technica-at2035",
+      "source_field": "source.url",
+      "url": "https://docs.audio-technica.com/us/at2035_submit.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "docs.audio-technica.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audio-technica-at4040",
+      "source_field": "source.url",
+      "url": "https://docs.audio-technica.com/us/at4040_submit.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "docs.audio-technica.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audix-d6",
+      "source_field": "source.url",
+      "url": "https://audixusa.com/cdn/shop/files/D6_V3_1221.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "audixusa.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audix-d6",
+      "source_field": "source.product_page",
+      "url": "https://audixusa.com/us-en/professional-dynamic-instrument-microphone-ax-d6/",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "audix-i5",
+      "source_field": "source.url",
+      "url": "https://audixusa.com/products/i5",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "audix-i5",
+      "source_field": "source.spec_sheet",
+      "url": "https://audixusa.com/cdn/shop/files/i5_v3_0516.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "audixusa.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "audix-om5",
+      "source_field": "source.url",
+      "url": "https://audixusa.com/products/om5",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "audix-om5",
+      "source_field": "source.spec_sheet",
+      "url": "https://audixusa.com/cdn/shop/files/OM5_V3_0516.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "audixusa.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "electro-voice-re20",
+      "source_field": "source.url",
+      "url": "https://products.electrovoice.com/binary/RE20_Engineering_Data_Sheet.PDF",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "products.electrovoice.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "electro-voice-re320",
+      "source_field": "source.url",
+      "url": "https://products.electrovoice.com/downloadfile.php?id=968996",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "products.electrovoice.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "lewitt-lct-440-pure",
+      "source_field": "source.url",
+      "url": "https://www.lewitt-audio.com/sites/default/files/2018-05/l-manual-lct-440-pure-en-web.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.lewitt-audio.com"
+      ],
+      "physical_page": 10,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "neumann-km184",
+      "source_field": "source.url",
+      "url": "https://www.neumann.com/en-us/products/microphones/km-184-series-180",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "neumann-km184",
+      "source_field": "source.asset",
+      "url": "https://assets.sennheiser.com/assets/Frequency-diagram-KK-184_KM-A_KM-D_KM-184.svg/Zz04ZGEzMDgxNGRjMjAxMWYwOTcyOWFhNzJhZjY2MTljMg==",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "image/svg+xml",
+      "local_path": "source/original.svg",
+      "allowed_hosts": [
+        "assets.sennheiser.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "neumann-tlm102",
+      "source_field": "source.url",
+      "url": "https://www.neumann.com/en-us/products/microphones/tlm-102",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "neumann-tlm102",
+      "source_field": "source.asset",
+      "url": "https://assets.sennheiser.com/images/assets/Frequency-diagram-TLM-102.svg",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "image/svg+xml",
+      "local_path": "source/original.svg",
+      "allowed_hosts": [
+        "assets.sennheiser.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "neumann-tlm103",
+      "source_field": "source.url",
+      "url": "https://www.neumann.com/en-us/products/microphones/tlm-103",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "neumann-tlm103",
+      "source_field": "source.asset",
+      "url": "https://assets.sennheiser.com/assets/Frequency-diagram-TLM-103.svg",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "image/svg+xml",
+      "local_path": "source/original.svg",
+      "allowed_hosts": [
+        "assets.sennheiser.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "neumann-u87-ai",
+      "source_field": "source.url",
+      "url": "https://www.neumann.com/en-us/products/microphones/u-87-ai",
+      "kind": "reference",
+      "role": "product-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "neumann-u87-ai",
+      "source_field": "source.asset",
+      "url": "https://assets.sennheiser.com/assets/Frequency-diagram-U-87-Ai-cardioid.svg",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "image/svg+xml",
+      "local_path": "source/original.svg",
+      "allowed_hosts": [
+        "assets.sennheiser.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "rode-nt1",
+      "source_field": "source.url",
+      "url": "https://edge.rode.com/pdf/products/71/NT1_DS_V05.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "edge.rode.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "rode-nt5",
+      "source_field": "source.url",
+      "url": "https://edge.rode.com/pdf/products/79/NT5_Datasheet_05_FA.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "edge.rode.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "rode-podmic",
+      "source_field": "source.url",
+      "url": "https://edge.rode.com/pdf/page/1869/modules/4579/podmic_datasheet.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "edge.rode.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "rode-procaster",
+      "source_field": "source.url",
+      "url": "https://edge.rode.com/pdf/page/356/modules/1253/procaster_product_manual.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "edge.rode.com"
+      ],
+      "physical_page": 4,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "se-electronics-se2200",
+      "source_field": "source.url",
+      "url": "https://seelectronics.com/wp-content/uploads/2021/11/2200UserManualv1-9-1.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "seelectronics.com"
+      ],
+      "physical_page": 4,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e835",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41678-en-sp_1209_v1.0_e_835_e_835-s_product_specification_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e845",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41680-en-sp_1210_v1.0_e_845_e_845-s_product_specification_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e904",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41688-en-sp_1214_v1.0_e_904_product_specification_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e906",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41690-en-e_906_product_specification_v1.1_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e914",
+      "source_field": "source.url",
+      "url": "https://docs.cloud.sennheiser.com/en-us/evolution-wired/evolution-wired_instruction_manual_04_2026_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "docs.cloud.sennheiser.com"
+      ],
+      "physical_page": 196,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-e914",
+      "source_field": "source.landing_page",
+      "url": "https://docs.cloud.sennheiser.com/en-us/evolution-wired/evolution-wired/specifications-e914.html",
+      "kind": "reference",
+      "role": "documentation-page",
+      "artifact_id": null,
+      "media_type": null,
+      "local_path": null,
+      "allowed_hosts": [],
+      "physical_page": null,
+      "curve_files": []
+    },
+    {
+      "mic_slug": "sennheiser-e935",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41696-en-sp_1218_v1.0_e_935_product_specification_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-md421-ii",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/47850-en-quick-guide_md_421-ii_07_2024.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-md441-u",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41239-en-quick_guide_md_441-u_11_2022.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "sennheiser-mkh416",
+      "source_field": "source.url",
+      "url": "https://www.sennheiser.com/globalassets/digizuite/41790-en-sp_1303_v1.0_mkh_416_product_specification_en.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "www.sennheiser.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta181-c",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/BETA181/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 8,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta52a",
+      "source_field": "source.url",
+      "url": "https://content-files.shure.com/Pubs/BETA/Beta52a_Spec_Sheet.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "content-files.shure.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--proximity-25mm.csv",
+        "frequency-response--proximity-3mm.csv",
+        "frequency-response--proximity-51mm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta52a",
+      "source_field": "source.alt_source",
+      "url": "https://pubs.shure.com/view/guide/BETA52A/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-alternate-1",
+      "media_type": "application/pdf",
+      "local_path": "source/original-alternate-1.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--proximity-25mm.csv",
+        "frequency-response--proximity-3mm.csv",
+        "frequency-response--proximity-51mm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta57a",
+      "source_field": "source.url",
+      "url": "https://content-files.shure.com/Pubs/BETA57A/beta57a-specification-sheet-english.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "content-files.shure.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--proximity-25mm.csv",
+        "frequency-response--proximity-3mm.csv",
+        "frequency-response--proximity-51mm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta58a",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/BETA58A/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 2,
+      "curve_files": [
+        "frequency-response--proximity-25mm.csv",
+        "frequency-response--proximity-3mm.csv",
+        "frequency-response--proximity-51mm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta87a",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/BETA87A/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 7,
+      "curve_files": [
+        "frequency-response--proximity-1cm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta91a",
+      "source_field": "source.url",
+      "url": "https://content-files.shure.com/Pubs/BETA91A/pdf_beta91a_specification_sheet.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "content-files.shure.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-beta91a",
+      "source_field": "source.also_published_at",
+      "url": "https://pubs.shure.com/view/guide/BETA91A/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-alternate-1",
+      "media_type": "application/pdf",
+      "local_path": "source/original-alternate-1.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-ksm137",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/KSM137/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 9,
+      "curve_files": [
+        "frequency-response--proximity-15cm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-ksm8",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/KSM8/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 8,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-sm35",
+      "source_field": "source.url",
+      "url": "https://content-files.shure.com/Pubs/SM35/sm35-specification-sheet-english.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "content-files.shure.com"
+      ],
+      "physical_page": 1,
+      "curve_files": [
+        "frequency-response--proximity-1cm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-sm35",
+      "source_field": "source.note",
+      "url": "https://pubs.shure.com/view/guide/SM35/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-alternate-1",
+      "media_type": "application/pdf",
+      "local_path": "source/original-alternate-1.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": null,
+      "curve_files": [
+        "frequency-response--proximity-1cm.csv",
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-sm57",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/SM57/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 5,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-sm58",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/SM58/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 6,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    },
+    {
+      "mic_slug": "shure-sm81",
+      "source_field": "source.url",
+      "url": "https://pubs.shure.com/view/guide/SM81/en-US.pdf",
+      "kind": "artifact",
+      "role": "original",
+      "artifact_id": "official-primary",
+      "media_type": "application/pdf",
+      "local_path": "source/original.pdf",
+      "allowed_hosts": [
+        "pubs.shure.com"
+      ],
+      "physical_page": 6,
+      "curve_files": [
+        "frequency-response--typical.csv"
+      ]
+    }
+  ]
+}
