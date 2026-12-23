@@ -5211,6 +5211,30 @@ class RepositoryPolicyTests(unittest.TestCase):
         ))
         self.assertTrue(sequence in readme, "README 缺少 fresh clone 還原順序")
 
+    def test_ci_runs_every_suite_without_manufacturer_downloads(self) -> None:
+        workflow_path = REPOSITORY_ROOT / ".github" / "workflows" / "ci.yml"
+        self.assertTrue(workflow_path.is_file(), "缺少 CI workflow")
+        workflow = workflow_path.read_text(encoding="utf-8")
+        for required in (
+            "actions/checkout@v7",
+            "actions/setup-node@v7",
+            "actions/setup-python@v6",
+            "node-version: 22",
+            'python-version: "3.12"',
+            "poppler-utils",
+            "pip install -r requirements-source-assets.txt",
+            "npm ci",
+            "node --test",
+            "scripts/test_source_assets.py",
+            "scripts/test_overlay_verify.py",
+            "scripts/test_trace_cli.py",
+            "git ls-files -- 'data/**/source/**'",
+        ):
+            with self.subTest(required=required):
+                self.assertTrue(required in workflow)
+        # 新 clone 沒有原廠檔案，CI 不得執行需要下載或本機檔案的指令。
+        self.assertFalse("source_assets.py " in workflow.replace("test_source_assets.py", ""))
+
     def test_documents_name_the_local_only_source_directory(self) -> None:
         for relative in (
             "README.md",
