@@ -16,6 +16,7 @@ from source_assets_lib.commands import (
     fetch,
     verify,
 )
+from source_assets_lib.derivation import crop_chart, render_page
 from source_assets_lib.model import ContractError
 from source_assets_lib.network import PinnedHTTPSClient
 from source_assets_lib.storage import AtomicArtifactStore
@@ -27,7 +28,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
-    selector = Selector.all() if args.all else Selector.mic(args.mic)
+    selector = (
+        Selector.all() if getattr(args, "all", False) else Selector.mic(args.mic)
+    )
     try:
         has_manifest = _has_manifest(REPOSITORY_ROOT, selector)
     except OSError:
@@ -55,8 +58,32 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.accept_new,
                 context,
             )
-        else:
+        elif args.command == "fetch":
             summary = fetch(REPOSITORY_ROOT, selector, context)
+        elif args.command == "render-page":
+            summary = render_page(
+                REPOSITORY_ROOT,
+                args.mic,
+                args.id,
+                args.parent,
+                args.output,
+                args.page,
+                args.render_dpi,
+                args.accept_new,
+                context,
+            )
+        else:
+            summary = crop_chart(
+                REPOSITORY_ROOT,
+                args.mic,
+                args.id,
+                args.parent,
+                args.output,
+                args.crop_box,
+                args.curve,
+                args.accept_new,
+                context,
+            )
     _print_summary(summary)
     return summary.exit_code
 
@@ -71,6 +98,23 @@ def _build_parser() -> argparse.ArgumentParser:
         selector.add_argument("--mic", metavar="SLUG", type=_parse_mic_slug)
         if name == "bootstrap":
             command.add_argument("--accept-new", action="store_true", required=True)
+    render = commands.add_parser("render-page")
+    crop = commands.add_parser("crop-chart")
+    for command in (render, crop):
+        command.add_argument("--mic", metavar="SLUG", type=_parse_mic_slug, required=True)
+        command.add_argument("--id", required=True)
+        command.add_argument("--from", dest="parent", metavar="ID", required=True)
+        command.add_argument("--output", metavar="FILE.png", required=True)
+        command.add_argument("--accept-new", action="store_true", required=True)
+    render.add_argument("--page", type=int, required=True)
+    render.add_argument("--render-dpi", type=int, required=True)
+    crop.add_argument("--curve", metavar="FILE.csv", action="append", required=True)
+    crop.add_argument(
+        "--crop-box",
+        metavar="L,T,R,B",
+        type=_parse_crop_box,
+        required=True,
+    )
     return parser
 
 
@@ -126,6 +170,15 @@ def _parse_mic_slug(value: str) -> str:
     except ContractError as error:
         raise argparse.ArgumentTypeError("SLUG 格式無效") from error
     return value
+
+
+def _parse_crop_box(value: str) -> tuple[int, int, int, int]:
+    components = value.split(",")
+    try:
+        left, top, right, bottom = (int(component) for component in components)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("crop box 必須是 L,T,R,B 四個整數") from error
+    return left, top, right, bottom
 
 
 if __name__ == "__main__":

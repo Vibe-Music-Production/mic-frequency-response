@@ -13,8 +13,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import PIL
+from PIL import Image
+
 import source_assets as source_assets_cli
 import source_assets_lib.commands as commands_module
+import source_assets_lib.derivation as derivation_module
 import source_assets_lib.storage as storage_module
 import source_assets_lib.network as network_module
 from source_assets_lib.network import (
@@ -34,6 +38,7 @@ from source_assets_lib.commands import (
     fetch,
     verify,
 )
+from source_assets_lib.derivation import crop_chart, render_page
 from source_assets_lib import (
     AtomicArtifactStore,
     ContractError,
@@ -436,6 +441,133 @@ def _make_unavailable_repo(root):
     return mic_dir, manifest
 
 
+PARENT_ID = "official-specification"
+PAGE_ID = "frequency-response-page"
+CHART_ID = "frequency-response-chart"
+CURVE = "frequency-response--typical.csv"
+FIRST_NOW = datetime(2026, 7, 15, 12, tzinfo=timezone.utc)
+LATER_NOW = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
+
+
+def _pdf_bytes(colors=("white", "gray"), size=(72, 144)):
+    """每頁 72 DPI、含一個黑色方塊的真實 PDF；300 DPI 下每頁應為 300x600。"""
+    pages = []
+    for color in colors:
+        page = Image.new("RGB", size, color)
+        page.paste("black", (18, 36, 54, 72))
+        pages.append(page)
+    handle = io.BytesIO()
+    pages[0].save(
+        handle,
+        "PDF",
+        resolution=72,
+        save_all=True,
+        append_images=pages[1:],
+    )
+    return handle.getvalue()
+
+
+@dataclass(frozen=True)
+class DerivationRepo:
+    root: Path
+    slug: str
+    mic_dir: Path
+    manifest: Path
+
+    @property
+    def source(self):
+        return self.mic_dir / "source"
+
+    def document(self):
+        return json.loads(self.manifest.read_text(encoding="utf-8"))
+
+    def artifact(self, artifact_id):
+        return next(
+            item for item in self.document()["artifacts"] if item["id"] == artifact_id
+        )
+
+    def write(self, document):
+        self.manifest.write_text(json.dumps(document), encoding="utf-8")
+
+    def set_artifact(self, artifact_id, **changes):
+        document = self.document()
+        next(
+            item for item in document["artifacts"] if item["id"] == artifact_id
+        ).update(changes)
+        self.write(document)
+
+    def replace_original(self, body):
+        (self.source / "original.pdf").write_bytes(body)
+        self.set_artifact(
+            PARENT_ID,
+            size_bytes=len(body),
+            sha256=hashlib.sha256(body).hexdigest(),
+        )
+
+    def snapshot(self):
+        return (
+            self.manifest.read_bytes(),
+            {path.name: path.read_bytes() for path in sorted(self.source.iterdir())},
+        )
+
+
+def _make_derivation_repo(root, *, body=None, curves=(CURVE,)):
+    body = _pdf_bytes() if body is None else body
+    mic_dir, manifest = _make_pending_lifecycle_repo(root)
+    if curves != (CURVE,):
+        shutil.rmtree(mic_dir)
+        document = _load_fixture("pending-pdf.json")
+        document["artifacts"][0]["curve_files"] = list(curves)
+        mic_dir = _make_mic_dir(root, document, curves)
+        (mic_dir / "source").mkdir()
+        manifest = mic_dir / "source-manifest.json"
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+    repo = DerivationRepo(Path(root), mic_dir.name, mic_dir, manifest)
+    repo.set_artifact(
+        PARENT_ID,
+        availability="available",
+        retrieved_at="2026-07-15T12:00:00Z",
+    )
+    repo.replace_original(body)
+    return repo
+
+
+def _derivation_context(*, store=None, now=FIRST_NOW):
+    return CommandContext(
+        transport=ErrorTransport(AssertionError("衍生命令不得使用網路")),
+        store=AtomicArtifactStore() if store is None else store,
+        now=lambda: now,
+    )
+
+
+def _render(repo, **overrides):
+    arguments = {
+        "artifact_id": PAGE_ID,
+        "parent_id": PARENT_ID,
+        "output": "page-01.png",
+        "page": 1,
+        "dpi": 300,
+        "accept_new": True,
+        "context": _derivation_context(),
+    }
+    arguments.update(overrides)
+    return render_page(repo.root, repo.slug, **arguments)
+
+
+def _crop(repo, **overrides):
+    arguments = {
+        "artifact_id": CHART_ID,
+        "parent_id": PAGE_ID,
+        "output": "chart.png",
+        "crop_box": (50, 100, 250, 350),
+        "curves": (CURVE,),
+        "accept_new": True,
+        "context": _derivation_context(),
+    }
+    arguments.update(overrides)
+    return crop_chart(repo.root, repo.slug, **arguments)
+
+
 class InterfaceExistenceTests(unittest.TestCase):
     def test_production_modules_exist(self):
         library = Path(__file__).parent / "source_assets_lib"
@@ -446,6 +578,14 @@ class InterfaceExistenceTests(unittest.TestCase):
             library / "network.py",
             library / "storage.py",
             Path(__file__).parent / "source_assets.py",
+        ]
+        missing_paths = [str(path) for path in expected if not path.is_file()]
+        self.assertEqual(missing_paths, [])
+
+    def test_derivation_dependency_and_module_exist(self):
+        expected = [
+            REPOSITORY_ROOT / "requirements-source-assets.txt",
+            Path(__file__).parent / "source_assets_lib" / "derivation.py",
         ]
         missing_paths = [str(path) for path in expected if not path.is_file()]
         self.assertEqual(missing_paths, [])
@@ -1635,6 +1775,45 @@ class CLITests(unittest.TestCase):
 
         self.assertEqual(observed, [2, 2, 2])
 
+    def test_cli_render_and_crop_run_end_to_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_derivation_repo(td)
+            stdout = io.StringIO()
+            render = [
+                "render-page", "--mic", repo.slug, "--id", PAGE_ID,
+                "--from", PARENT_ID, "--output", "page-01.png",
+                "--page", "1", "--render-dpi", "300",
+            ]
+            crop = [
+                "crop-chart", "--mic", repo.slug, "--id", CHART_ID,
+                "--from", PAGE_ID, "--output", "chart.png",
+                "--curve", CURVE, "--crop-box", "50,100,250,350",
+            ]
+            with (
+                patch.object(source_assets_cli, "REPOSITORY_ROOT", Path(td)),
+                redirect_stdout(stdout),
+            ):
+                codes = [
+                    source_assets_cli.main([*command, "--accept-new"])
+                    for command in (render, crop)
+                ]
+            self.assertEqual(codes, [0, 0])
+            self.assertEqual(
+                stdout.getvalue(), "available=1 unavailable=0 failed=0\n" * 2
+            )
+            invalid = (
+                render,
+                crop,
+                [*render, "--accept-new", "--render-dpi", "x"],
+                [*crop, "--accept-new", "--crop-box", "1,2,3"],
+                [*crop, "--accept-new", "--crop-box", "1,2,3,x"],
+            )
+            for argv in invalid:
+                with self.subTest(argv=argv), redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as raised:
+                        source_assets_cli.main(argv)
+                    self.assertEqual(raised.exception.code, 2)
+
     def test_cli_rejects_invalid_mic_slug_as_an_argument_error(self):
         stderr = io.StringIO()
         with redirect_stderr(stderr):
@@ -1792,6 +1971,237 @@ class CLITests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(stdout.getvalue(), "available=0 unavailable=0 failed=1\n")
         self.assertEqual(stderr.getvalue(), "")
+
+
+class DerivationTests(unittest.TestCase):
+    OK = OperationSummary(1, 0, 0, 0)
+    CONTRACT_FAILURE = OperationSummary(0, 0, 1, 1)
+    INTEGRITY_FAILURE = OperationSummary(0, 0, 1, 2)
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def assert_rejected_unchanged(self, repo, operation, expected):
+        before = repo.snapshot()
+        self.assertEqual(operation(), expected)
+        self.assertEqual(repo.snapshot(), before)
+
+    def test_render_page_rejects_dpi_other_than_300(self):
+        repo = _make_derivation_repo(self.root)
+        for dpi in (299, 301, 300.0, True):
+            with self.subTest(dpi=dpi):
+                self.assert_rejected_unchanged(
+                    repo, lambda: _render(repo, dpi=dpi), self.CONTRACT_FAILURE
+                )
+
+    def test_render_page_uses_real_poppler_and_records_recipe(self):
+        repo = _make_derivation_repo(self.root)
+
+        self.assertEqual(_render(repo, page=2, output="page-02.png"), self.OK)
+
+        target = repo.source / "page-02.png"
+        with Image.open(target) as image:
+            self.assertEqual(image.size, (300, 600))
+            self.assertEqual(image.convert("RGB").getpixel((5, 5)), (128, 128, 128))
+        artifact = repo.artifact(PAGE_ID)
+        version = artifact["derivation"].pop("render_tool_version")
+        self.assertRegex(version, r"^[0-9]+(\.[0-9]+)+$")
+        self.assertEqual(
+            artifact,
+            {
+                "id": PAGE_ID,
+                "role": "rendered-page",
+                "availability": "available",
+                "local_path": "source/page-02.png",
+                "derived_from": PARENT_ID,
+                "derived_from_sha256": repo.artifact(PARENT_ID)["sha256"],
+                "derivation": {
+                    "page": 2,
+                    "render_dpi": 300,
+                    "render_tool": "pdftocairo",
+                },
+                "media_type": "image/png",
+                "size_bytes": target.stat().st_size,
+                "sha256": digest_file(target).sha256,
+                "generated_at": "2026-07-15T12:00:00Z",
+                "redistribution": "local-only",
+            },
+        )
+
+    def test_render_page_requires_one_based_existing_page(self):
+        repo = _make_derivation_repo(self.root)
+        for page, expected in (
+            (0, self.CONTRACT_FAILURE),
+            (-1, self.CONTRACT_FAILURE),
+            (True, self.CONTRACT_FAILURE),
+            (3, self.INTEGRITY_FAILURE),
+        ):
+            with self.subTest(page=page):
+                self.assert_rejected_unchanged(
+                    repo, lambda: _render(repo, page=page), expected
+                )
+
+    def test_generation_requires_accept_new(self):
+        repo = _make_derivation_repo(self.root)
+        self.assert_rejected_unchanged(
+            repo, lambda: _render(repo, accept_new=False), self.CONTRACT_FAILURE
+        )
+        _render(repo)
+        self.assert_rejected_unchanged(
+            repo, lambda: _crop(repo, accept_new=False), self.CONTRACT_FAILURE
+        )
+
+    def test_output_must_be_an_unused_png_basename(self):
+        repo = _make_derivation_repo(self.root)
+        self.assertEqual(_render(repo), self.OK)
+        (repo.source / "link.png").symlink_to(repo.source / "page-01.png")
+        for output in (
+            "../page.png",
+            "/tmp/page.png",
+            "nested/page.png",
+            "nested\\page.png",
+            "page.jpg",
+            ".hidden.png",
+            "",
+            "link.png",
+            "page-01.png",
+        ):
+            with self.subTest(output=output):
+                self.assert_rejected_unchanged(
+                    repo,
+                    lambda: _render(repo, artifact_id="second-page", output=output),
+                    self.CONTRACT_FAILURE,
+                )
+
+    def test_unknown_existing_output_is_never_overwritten(self):
+        repo = _make_derivation_repo(self.root)
+        (repo.source / "page-01.png").write_bytes(b"\x89PNG\r\n\x1a\nunknown")
+        self.assert_rejected_unchanged(
+            repo, lambda: _render(repo), self.INTEGRITY_FAILURE
+        )
+
+    def test_render_rejects_wrong_or_modified_parent(self):
+        repo = _make_derivation_repo(self.root)
+        self.assertEqual(_render(repo), self.OK)
+        for parent_id in ("missing", PAGE_ID):
+            with self.subTest(parent_id=parent_id):
+                self.assert_rejected_unchanged(
+                    repo,
+                    lambda: _render(
+                        repo,
+                        artifact_id="second-page",
+                        output="second.png",
+                        parent_id=parent_id,
+                    ),
+                    self.CONTRACT_FAILURE,
+                )
+        (repo.source / "original.pdf").write_bytes(b"%PDF-1.7\nchanged")
+        self.assert_rejected_unchanged(
+            repo, lambda: _render(repo), self.INTEGRITY_FAILURE
+        )
+
+    def test_render_reports_missing_poppler_as_contract_error(self):
+        repo = _make_derivation_repo(self.root)
+        with patch.dict(os.environ, {"PATH": str(self.root)}):
+            self.assert_rejected_unchanged(
+                repo, lambda: _render(repo), self.CONTRACT_FAILURE
+            )
+
+    def test_crop_chart_uses_right_and_bottom_exclusive_box(self):
+        repo = _make_derivation_repo(self.root)
+        self.assertEqual(_render(repo), self.OK)
+
+        self.assertEqual(_crop(repo), self.OK)
+
+        target = repo.source / "chart.png"
+        with (
+            Image.open(repo.source / "page-01.png") as page,
+            Image.open(target) as chart,
+        ):
+            self.assertEqual(chart.size, (200, 250))
+            expected = page.convert("RGB").crop((50, 100, 250, 350))
+            self.assertEqual(chart.convert("RGB").tobytes(), expected.tobytes())
+        artifact = repo.artifact(CHART_ID)
+        self.assertEqual(artifact["role"], "chart-crop")
+        self.assertEqual(artifact["curve_files"], [CURVE])
+        self.assertEqual(
+            artifact["derivation"],
+            {
+                "crop_box_px": [50, 100, 250, 350],
+                "crop_tool": "Pillow",
+                "crop_tool_version": PIL.__version__,
+            },
+        )
+        self.assertEqual(
+            artifact["derived_from_sha256"], repo.artifact(PAGE_ID)["sha256"]
+        )
+        self.assertEqual(verify(repo.root, Selector.all()), OperationSummary(3, 0, 0, 0))
+
+    def test_crop_box_must_be_non_empty_and_inside_the_page(self):
+        repo = _make_derivation_repo(self.root)
+        self.assertEqual(_render(repo), self.OK)
+        for crop_box in (
+            (0, 0, 301, 600),
+            (0, 0, 300, 601),
+            (-1, 0, 10, 10),
+            (10, 10, 10, 20),
+            (20, 10, 10, 20),
+            (0, 0, 10),
+            (0.0, 0, 10, 10),
+        ):
+            with self.subTest(crop_box=crop_box):
+                self.assert_rejected_unchanged(
+                    repo, lambda: _crop(repo, crop_box=crop_box), self.CONTRACT_FAILURE
+                )
+
+    def test_crop_accepts_repeated_curves_and_rejects_invalid_mapping(self):
+        curves = (CURVE, "frequency-response--flat.csv")
+        repo = _make_derivation_repo(self.root, curves=curves)
+        self.assertEqual(_render(repo), self.OK)
+        for invalid in ((), (CURVE, CURVE), ("missing.csv",), ("../x.csv",)):
+            with self.subTest(curves=invalid):
+                self.assert_rejected_unchanged(
+                    repo, lambda: _crop(repo, curves=invalid), self.CONTRACT_FAILURE
+                )
+        self.assertEqual(_crop(repo, curves=curves), self.OK)
+        self.assertEqual(repo.artifact(CHART_ID)["curve_files"], list(curves))
+
+    def test_same_id_rerun_refreshes_recipe_and_stales_descendants(self):
+        repo = _make_derivation_repo(self.root)
+        _render(repo)
+        _crop(repo)
+        before = repo.artifact(PAGE_ID)["sha256"]
+
+        self.assertEqual(_render(repo, page=2), self.OK)
+
+        self.assertNotEqual(repo.artifact(PAGE_ID)["sha256"], before)
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 2)
+        self.assertEqual(_crop(repo), self.OK)
+        self.assertEqual(verify(repo.root, Selector.all()).exit_code, 0)
+
+    def test_existing_id_cannot_change_role_path_or_parent(self):
+        repo = _make_derivation_repo(self.root)
+        _render(repo)
+        _crop(repo)
+        for operation in (
+            lambda: _render(repo, output="other.png"),
+            lambda: _render(repo, artifact_id=CHART_ID, output="chart.png"),
+            lambda: _render(repo, artifact_id=PARENT_ID),
+        ):
+            self.assert_rejected_unchanged(repo, operation, self.CONTRACT_FAILURE)
+
+    def test_render_recovers_when_blob_was_published_before_manifest(self):
+        repo = _make_derivation_repo(self.root)
+        failed = _render(repo, context=_derivation_context(store=FailingManifestStore()))
+        self.assertEqual(failed, self.CONTRACT_FAILURE)
+        self.assertEqual(
+            sorted(path.name for path in repo.source.iterdir()),
+            ["original.pdf", "page-01.png"],
+        )
+        self.assertEqual(_render(repo), self.OK)
+        self.assertEqual(repo.artifact(PAGE_ID)["local_path"], "source/page-01.png")
 
 
 class NetworkPolicyTests(unittest.TestCase):
